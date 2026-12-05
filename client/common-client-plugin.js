@@ -501,7 +501,7 @@ function mountLinearTV (rootEl, { routerBase, staticBase, embedded = false, show
     sdkPromise = new Promise(resolve => {
       if (window.PeerTubePlayer) return resolve(window.PeerTubePlayer)
       const script = document.createElement('script')
-      script.src = staticBase + '/embed-api/player.min.js'
+      script.src = routerBase.replace(/\/+$/, '') + '/embed-api/player.min.js'
       script.onload = () => resolve(window.PeerTubePlayer || null)
       script.onerror = () => resolve(null)
       document.head.appendChild(script)

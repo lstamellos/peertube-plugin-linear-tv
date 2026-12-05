@@ -369,6 +369,11 @@ async function register ({ registerSetting, registerHook, getRouter, storageMana
     const language = /^el(?:[-_,;]|$)/i.test(String(req.headers?.['accept-language'] || '')) ? 'el' : 'en'
     res.status(200).send(renderEmbedPage({ routerBase, staticBase, allowedOrigins: config.embedOrigins, language }))
   })
+  // Package managers hoist dependencies outside the plugin folder, so let Node
+  // locate the SDK instead of exposing a node_modules path through staticDirs.
+  router.get('/embed-api/player.min.js', (req, res) => {
+    res.sendFile(require.resolve('@peertube/embed-api/build/player.min.js'))
+  })
   router.get('/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store, max-age=0')
     const result = programming.publicSchedule(state, timeline.status(state))
