@@ -37,10 +37,10 @@ async function register ({ registerSetting, registerHook, getRouter, storageMana
   registerSetting({ name: 'embed-allowed-origins', label: 'Allowed external embed origins (optional)', type: 'input',
     descriptionHTML: 'Comma-separated HTTP(S) origins, e.g. https://www.example.org (no path). Empty allows same-origin embeds only. Up to 20 origins.', default: '' })
   registerSetting({ name: 'menu-link-1-label', label: 'Sidebar link 1: label (website icon)', type: 'input',
-    descriptionHTML: 'Optional external link shown under "Watch" in the left menu. Leave label or URL empty to hide it.', default: '' })
-  registerSetting({ name: 'menu-link-1-url', label: 'Sidebar link 1: URL', type: 'input', default: '' })
-  registerSetting({ name: 'menu-link-2-label', label: 'Sidebar link 2: label (discussions icon)', type: 'input', default: '' })
-  registerSetting({ name: 'menu-link-2-url', label: 'Sidebar link 2: URL', type: 'input', default: '' })
+    descriptionHTML: 'Optional external link shown under "Watch" in the left menu. Leave label or URL empty to hide it.', default: '', private: false })
+  registerSetting({ name: 'menu-link-1-url', label: 'Sidebar link 1: URL', type: 'input', default: '', private: false })
+  registerSetting({ name: 'menu-link-2-label', label: 'Sidebar link 2: label (discussions icon)', type: 'input', default: '', private: false })
+  registerSetting({ name: 'menu-link-2-url', label: 'Sidebar link 2: URL', type: 'input', default: '', private: false })
   registerSetting({ name: 'chat-anchor-uuid', label: 'Permanent chat anchor video UUID', type: 'input',
     descriptionHTML: 'Install peertube-plugin-livechat and enable chat on this video. Its chat room remains constant when playback switches.', default: '' })
 

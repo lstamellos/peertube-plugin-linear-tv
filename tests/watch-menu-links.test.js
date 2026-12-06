@@ -225,3 +225,12 @@ test('external menu links need a label and an http(s) URL; empty or unsafe value
   assert.deepEqual(client.externalMenuLinks({ 'menu-link-2-label': 'B', 'menu-link-2-url': 'https://b.example' }),
     [{ url: 'https://b.example', icon: 'message-circle', label: 'B' }])
 })
+
+test('sidebar link settings are public so the client can read them', () => {
+  const main = readFileSync(join(__dirname, '..', 'main.js'), 'utf8')
+  const lines = main.split('\n').filter(line => /name: 'menu-link-[12]-(label|url)'/.test(line))
+  assert.equal(lines.length, 4)
+  // PeerTube only exposes a setting to peertubeHelpers.getSettings() when private is false.
+  const blocks = main.split('registerSetting(').filter(b => /^\{ name: 'menu-link-/.test(b))
+  for (const block of blocks) assert.match(block.split('\n  registerSetting')[0], /private: false/)
+})
