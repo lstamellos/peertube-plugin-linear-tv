@@ -214,18 +214,33 @@ function enableSoundInEmbed (videoEl, button) {
 // PeerTube 8.3.x renders its native sidebar from this client filter. Using an
 // internal path (rather than an external URL) keeps SPA navigation and the
 // active sidebar state working for visitors whether or not they are logged in.
-function addWatchMenuLink (sections, label) {
+// Optional external sidebar links (configured in the plugin settings) shown
+// right after "Watch". PeerTube renders entries that carry `url` instead of
+// `path` as plain links opening in a new tab.
+const EXTERNAL_MENU_ICONS = [ 'globe', 'message-circle' ]
+
+function externalMenuLinks (settings) {
+  const links = []
+  EXTERNAL_MENU_ICONS.forEach((icon, index) => {
+    const label = String(settings?.[`menu-link-${index + 1}-label`] || '').trim()
+    const url = String(settings?.[`menu-link-${index + 1}-url`] || '').trim()
+    if (label && /^https?:\/\/\S+$/i.test(url)) links.push({ url, icon, label })
+  })
+  return links
+}
+
+function addWatchMenuLink (sections, label, extraLinks = []) {
   if (!Array.isArray(sections)) return sections
   if (sections.some(section => section.links?.some(link => link.path === '/p/tv'))) return sections
 
-  const watchLink = { path: '/p/tv', icon: 'play', label }
+  const newLinks = [ { path: '/p/tv', icon: 'play', label }, ...extraLinks ]
   const quickAccess = sections.find(section => section.key === 'quick-access')
   if (quickAccess) {
     return sections.map(section => section === quickAccess
-      ? { ...section, links: [ ...section.links, watchLink ] }
+      ? { ...section, links: [ ...section.links, ...newLinks ] }
       : section)
   }
-  return [ { key: 'linear-tv-watch', title: '', links: [ watchLink ] }, ...sections ]
+  return [ { key: 'linear-tv-watch', title: '', links: newLinks }, ...sections ]
 }
 
 // A navigation link is the semantically correct control for visiting a video.
@@ -386,7 +401,11 @@ function register ({ registerClientRoute, registerHook, peertubeHelpers }) {
             label = (await peertubeHelpers.translate('Watch')) || label
           }
         } catch { /* English fallback if translations are unavailable */ }
-        return addWatchMenuLink(sections, label)
+        let extra = []
+        try {
+          if (typeof peertubeHelpers?.getSettings === 'function') extra = externalMenuLinks(await peertubeHelpers.getSettings())
+        } catch { /* no external links if settings are unavailable */ }
+        return addWatchMenuLink(sections, label, extra)
       }
     })
   }
@@ -798,4 +817,4 @@ function mountLinearTV (rootEl, { routerBase, staticBase, embedded = false, show
     void update()
   }, 5000)
 }
-export { register, mountLinearTV, enableSoundInEmbed, addWatchMenuLink, createVideoWatchLink, fitChatToPlayer, setChatVisibility, createEPGEntry, setProgrammeVisibility, isProgrammeSynced, isIntentionalSeekInput, isAdminUser, isEmbedAdministrator, setEmbedAccess, chatThemeSource, chatThemeColors, chatThemeURL, applyChatTheme, uiText, generateEmbedCode, generateHomepageTag }
+export { register, mountLinearTV, enableSoundInEmbed, addWatchMenuLink, externalMenuLinks, createVideoWatchLink, fitChatToPlayer, setChatVisibility, createEPGEntry, setProgrammeVisibility, isProgrammeSynced, isIntentionalSeekInput, isAdminUser, isEmbedAdministrator, setEmbedAccess, chatThemeSource, chatThemeColors, chatThemeURL, applyChatTheme, uiText, generateEmbedCode, generateHomepageTag }
