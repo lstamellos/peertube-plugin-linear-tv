@@ -60,3 +60,11 @@ The source API is refreshed periodically (about every 5 minutes for VODs, 15 sec
 State uses PeerTube plugin storage, not a separate database. The design assumes a single PeerTube application process: multiple independent application instances need a shared scheduler and are not currently supported.
 
 `GET /plugins/linear-tv/router/status` returns the public current programme, upcoming guide, current mode and health information, without admin operations. Administrator endpoints under `/plugins/linear-tv/router/admin/*` enforce the administrator role and revision checks. The **Embed** button on the native Watch page is visible only to administrators, but public viewing and embedding still follow their own access and origin rules. For deployment checks and troubleshooting see [Operations](OPERATIONS.md).
+
+## Sidebar links
+
+Under **Watch** in the left menu you can add up to two external links
+(Administration > Plugins > Linear TV > Settings, "Sidebar link 1/2"). Link 1
+uses a website (globe) icon and link 2 a discussions (chat bubble) icon. A link
+is shown only when both its label and an `http(s)` URL are filled in; it opens in
+a new tab. No server restart is needed, only a page reload.

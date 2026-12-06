@@ -16,6 +16,10 @@ function registerClient (client, translate) {
     },
     registerClientRoute (options) { route = options },
     peertubeHelpers: {
+      async getSettings () {
+        return { 'menu-link-1-label': 'Site', 'menu-link-1-url': 'https://example.org',
+          'menu-link-2-label': 'Forum', 'menu-link-2-url': 'https://forum.example.org' }
+      },
       translate,
       getBaseRouterRoute () { return '/plugins/linear-tv/router' },
       getBaseStaticRoute () { return '/plugins/linear-tv/static' }
@@ -36,8 +40,10 @@ test('Watch link uses native Quick access menu, supported play icon, localizes i
     { key: 'my-library', title: 'My library', links: [{ path: '/my-library/history/videos', icon: 'history', label: 'History' }] }
   ]
   const after = await menuHook(sourceMenu)
-  assert.equal(after[0].links.length, 2)
+  assert.equal(after[0].links.length, 4)
   assert.deepEqual(after[0].links[1], { path: '/p/tv', icon: 'play', label: 'Δείτε' })
+  assert.deepEqual(after[0].links[2], { url: 'https://example.org', icon: 'globe', label: 'Site' })
+  assert.deepEqual(after[0].links[3], { url: 'https://forum.example.org', icon: 'message-circle', label: 'Forum' })
   assert.equal(after[1], sourceMenu[1], 'other sidebar sections stay unchanged')
   assert.equal(sourceMenu[0].links.length, 1, 'do not mutate the original PeerTube sections')
   assert.deepEqual(await menuHook(after), after, 'no duplicate after repeated hook invocation')
@@ -48,7 +54,7 @@ test('Watch menu also works for anonymous/empty sidebars and without translation
   const { menuHook } = registerClient(client)
   const sections = await menuHook([])
   assert.equal(sections.length, 1)
-  assert.deepEqual(sections[0].links, [{ path: '/p/tv', icon: 'play', label: 'Watch' }])
+  assert.deepEqual(sections[0].links.map(l => l.label), ['Watch', 'Site', 'Forum'])
   assert.deepEqual(await menuHook(sections), sections)
   assert.equal(await menuHook(null), null)
 })
@@ -210,4 +216,12 @@ test('live hides the programme EPG; post-live restores fresh times and video lin
     else globalThis.performance = originalPerformance
     delete globalThis.__ltTick
   }
+})
+
+test('external menu links need a label and an http(s) URL; empty or unsafe values are ignored', async () => {
+  const client = await loadClient()
+  assert.deepEqual(client.externalMenuLinks({}), [])
+  assert.deepEqual(client.externalMenuLinks({ 'menu-link-1-label': 'A', 'menu-link-1-url': 'javascript:alert(1)' }), [])
+  assert.deepEqual(client.externalMenuLinks({ 'menu-link-2-label': 'B', 'menu-link-2-url': 'https://b.example' }),
+    [{ url: 'https://b.example', icon: 'message-circle', label: 'B' }])
 })
