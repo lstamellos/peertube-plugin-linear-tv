@@ -58,6 +58,10 @@
     "tests",
     "languages"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lstamellos/peertube-plugin-linear-tv.git"
+  },
   "homepage": "https://github.com/lstamellos/peertube-plugin-linear-tv",
   "bugs": "https://github.com/lstamellos/peertube-plugin-linear-tv/issues",
   "translations": {
