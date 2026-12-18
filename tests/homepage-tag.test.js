@@ -72,16 +72,20 @@ test('PeerTube homepage marker mounts a single same-origin, upgrade-safe respons
   assert.equal(handlers.has('message'), false)
 })
 
-test('data-height on the homepage tag sets a fixed height and disables auto-resize', async () => {
-  const { parseFixedHeight, installHomepageMarkup } = await loadClient()
+test('data-height scales the whole widget proportionally instead of cropping it', async () => {
+  const { parseFixedHeight, fitScale, installHomepageMarkup } = await loadClient()
   assert.equal(parseFixedHeight('600'), 600)
   assert.equal(parseFixedHeight('600px'), 600)
   assert.equal(parseFixedHeight('199'), null)
   assert.equal(parseFixedHeight('4001'), null)
   assert.equal(parseFixedHeight('abc'), null)
   assert.equal(parseFixedHeight(undefined), null)
+  assert.equal(fitScale({ hostWidth: 2000, naturalHeight: 800, boxHeight: 4000 }), 1)
+  assert.equal(fitScale({ hostWidth: 600, naturalHeight: 800, boxHeight: 4000 }), 0.5)
+  assert.equal(fitScale({ hostWidth: 1200, naturalHeight: 800, boxHeight: 400 }), 0.5)
+
   const tag = fakeElement('peertube-container', true)
-  tag.dataset.height = '600'
+  tag.dataset.height = '425'
   const docRoot = fakeElement('html')
   const doc = { body: fakeElement('body'), documentElement: docRoot, createElement: name => fakeElement(name) }
   let cb
@@ -94,10 +98,17 @@ test('data-height on the homepage tag sets a fixed height and disables auto-resi
   }
   installHomepageMarkup({ routerBase: '/plugins/linear-tv/router', doc, win })
   cb([{ addedNodes: [tag] }])
-  const frame = tag.children[0]
+  const wrapper = tag.children[0]
+  const frame = wrapper.children[0]
+  wrapper.clientWidth = 1200
   frame.contentWindow = {}
-  assert.match(frame.style.cssText, /height:600px/)
   handlers.get('message')({ origin: win.location.origin, source: frame.contentWindow,
-    data: { type: 'linear-tv:resize', height: 900 } })
-  assert.equal(frame.style.height, undefined)
+    data: { type: 'linear-tv:resize', height: 850 } })
+  assert.equal(frame.style.transform, 'scale(0.5)')
+  assert.equal(frame.style.height, '850px')
+  assert.equal(wrapper.style.height, '425px')
+  wrapper.clientWidth = 300
+  handlers.get('resize')()
+  assert.equal(frame.style.transform, 'scale(0.25)')
+  assert.equal(wrapper.style.height, '213px')
 })
