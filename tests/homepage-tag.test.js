@@ -72,7 +72,7 @@ test('PeerTube homepage marker mounts a single same-origin, upgrade-safe respons
   assert.equal(handlers.has('message'), false)
 })
 
-test('data-height on the homepage tag sets a fixed height and disables auto-resize', async () => {
+test('data-height scales the whole widget proportionally to the container width', async () => {
   const { parseFixedHeight, installHomepageMarkup } = await loadClient()
   assert.equal(parseFixedHeight('600'), 600)
   assert.equal(parseFixedHeight('600px'), 600)
@@ -83,7 +83,12 @@ test('data-height on the homepage tag sets a fixed height and disables auto-resi
   const tag = fakeElement('peertube-container', true)
   tag.dataset.height = '600'
   const docRoot = fakeElement('html')
-  const doc = { body: fakeElement('body'), documentElement: docRoot, createElement: name => fakeElement(name) }
+  const doc = { body: fakeElement('body'), documentElement: docRoot, createElement: name => {
+    const el = fakeElement(name)
+    el.appendChild = function (child) { this.children.push(child) }
+    el.clientWidth = 550
+    return el
+  } }
   let cb
   const handlers = new Map()
   const win = {
@@ -94,9 +99,13 @@ test('data-height on the homepage tag sets a fixed height and disables auto-resi
   }
   installHomepageMarkup({ routerBase: '/plugins/linear-tv/router', doc, win })
   cb([{ addedNodes: [tag] }])
-  const frame = tag.children[0]
+  const box = tag.children[0]
+  const frame = box.children[0]
   frame.contentWindow = {}
   assert.match(frame.style.cssText, /height:600px/)
+  assert.equal(frame.style.width, '1100px')
+  assert.equal(frame.style.transform, 'scale(0.5)')
+  assert.equal(box.style.height, '300px')
   handlers.get('message')({ origin: win.location.origin, source: frame.contentWindow,
     data: { type: 'linear-tv:resize', height: 900 } })
   assert.equal(frame.style.height, undefined)
