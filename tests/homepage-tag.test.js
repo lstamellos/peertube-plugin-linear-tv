@@ -71,3 +71,33 @@ test('PeerTube homepage marker mounts a single same-origin, upgrade-safe respons
   installed.disconnect()
   assert.equal(handlers.has('message'), false)
 })
+
+test('data-height on the homepage tag sets a fixed height and disables auto-resize', async () => {
+  const { parseFixedHeight, installHomepageMarkup } = await loadClient()
+  assert.equal(parseFixedHeight('600'), 600)
+  assert.equal(parseFixedHeight('600px'), 600)
+  assert.equal(parseFixedHeight('199'), null)
+  assert.equal(parseFixedHeight('4001'), null)
+  assert.equal(parseFixedHeight('abc'), null)
+  assert.equal(parseFixedHeight(undefined), null)
+  const tag = fakeElement('peertube-container', true)
+  tag.dataset.height = '600'
+  const docRoot = fakeElement('html')
+  const doc = { body: fakeElement('body'), documentElement: docRoot, createElement: name => fakeElement(name) }
+  let cb
+  const handlers = new Map()
+  const win = {
+    location: { origin: 'https://video.example.org' },
+    MutationObserver: class { constructor (c) { cb = c } observe () {} disconnect () {} },
+    addEventListener (n, h) { handlers.set(n, h) },
+    removeEventListener () {}
+  }
+  installHomepageMarkup({ routerBase: '/plugins/linear-tv/router', doc, win })
+  cb([{ addedNodes: [tag] }])
+  const frame = tag.children[0]
+  frame.contentWindow = {}
+  assert.match(frame.style.cssText, /height:600px/)
+  handlers.get('message')({ origin: win.location.origin, source: frame.contentWindow,
+    data: { type: 'linear-tv:resize', height: 900 } })
+  assert.equal(frame.style.height, undefined)
+})

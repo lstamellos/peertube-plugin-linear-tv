@@ -12,11 +12,21 @@ function stableEmbedPath (routerBase) {
     .replace(/\/\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?(?=\/router$)/i, '') + '/embed'
 }
 
+// Optional data-height="600" (or "600px"): fixed iframe height, 200-4000px.
+// Invalid or missing values keep the automatic height.
+function parseFixedHeight (value) {
+  const match = /^\s*(\d{3,4})(?:px)?\s*$/i.exec(String(value ?? ''))
+  if (!match) return null
+  const height = Number(match[1])
+  return height >= 200 && height <= 4000 ? height : null
+}
+
 // Reuse the standalone embed: no second scheduler, video player or chat instance.
 // Scan added elements as the PeerTube SPA constructs and replaces homepage content.
 function installHomepageMarkup ({ routerBase, doc = document, win = window }) {
   const embedPath = stableEmbedPath(routerBase)
   const frames = new Set()
+  const fixedFrames = new WeakSet()
 
   function mount (tag) {
     if (tag.dataset.linearTvMounted === 'true') return
@@ -27,7 +37,9 @@ function installHomepageMarkup ({ routerBase, doc = document, win = window }) {
     frame.scrolling = 'no'
     frame.allow = 'autoplay; fullscreen; picture-in-picture'
     frame.allowFullscreen = true
-    frame.style.cssText = 'display:block;width:100%;height:850px;border:0;overflow:hidden'
+    const fixedHeight = parseFixedHeight(tag.dataset.height)
+    frame.style.cssText = `display:block;width:100%;height:${fixedHeight ?? 850}px;border:0;overflow:hidden`
+    if (fixedHeight) fixedFrames.add(frame)
     frame.addEventListener('load', () => {
       frame.contentWindow?.postMessage({ type: 'linear-tv:request-size' }, win.location.origin)
     })
@@ -62,6 +74,7 @@ function installHomepageMarkup ({ routerBase, doc = document, win = window }) {
     if (!Number.isFinite(height) || height < 200 || height > 4000) return
     for (const frame of frames) {
       if (frame.isConnected && frame.contentWindow === event.source) {
+        if (fixedFrames.has(frame)) break
         frame.style.height = height + 'px'
         break
       }
@@ -84,4 +97,4 @@ function register ({ peertubeHelpers }) {
   else document.addEventListener('DOMContentLoaded', mount, { once: true })
 }
 
-export { register, stableEmbedPath, installHomepageMarkup }
+export { register, stableEmbedPath, parseFixedHeight, installHomepageMarkup }
