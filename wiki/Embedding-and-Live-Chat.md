@@ -10,6 +10,16 @@ The PeerTube custom homepage editor accepts built-in custom tags, not arbitrary 
 
 When the homepage is displayed, the Linear TV client plugin recognizes the `data-linear-tv` marker and replaces the container contents with the responsive, same-origin Linear TV iframe. It includes the video, optional persistent chat and EPG; height adjusts automatically using validated `postMessage` events. It also survives PeerTube SPA navigation and plugin upgrades. No external embed origins or custom scripts are needed.
 
+### Fixed height (`data-height`)
+
+By default the height adjusts automatically. To set the widget size yourself, add `data-height` (200–4000, in pixels; `600` or `600px`):
+
+```html
+<peertube-container data-linear-tv="true" data-height="600"></peertube-container>
+```
+
+With `data-height` the height stays fixed and automatic resizing is disabled; the programme list and chat scroll inside their panels. Invalid values are ignored (automatic height).
+
 Get the exact snippet using **Watch → Embed → PeerTube homepage tag → Copy tag**. This works on the plugin's PeerTube 8.2+ target without patching PeerTube core.
 
 
