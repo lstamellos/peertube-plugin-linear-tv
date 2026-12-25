@@ -457,12 +457,12 @@ function mountLinearTV (rootEl, { routerBase, staticBase, embedded = false, show
           </section>
           <div class="lt-now"><span class="lt-eyebrow">${uiText("ΤΩΡΑ ΠΑΙΖΕΙ", "NOW PLAYING")}</span>
             <h2 id="lt-current">—</h2><p id="lt-current-meta"></p></div>
-          <section class="lt-epg"><h2>${embedded ? uiText('Προσεχώς', 'Upcoming') : uiText('Ακολουθεί', 'Next')}</h2><p id="lt-schedule-message"></p>
-            <ol id="lt-queue" aria-label="${uiText("Πρόγραμμα", "Programme")}"></ol></section>
         </main>
         <aside class="lt-chat" id="lt-chat"><h2>${uiText("Ζωντανή συζήτηση", "Live chat")}</h2>
           <div id="lt-chat-body" class="lt-chat-body"><p>${uiText("Το chat ενεργοποιείται από τις ρυθμίσεις του plugin.", "Chat is enabled in the plugin settings.")}</p></div>
         </aside>
+        <section class="lt-epg"><h2>${embedded ? uiText('Προσεχώς', 'Upcoming') : uiText('Ακολουθεί', 'Next')}</h2><p id="lt-schedule-message"></p>
+          <ol id="lt-queue" aria-label="${uiText("Πρόγραμμα", "Programme")}"></ol></section>
       </div>
       <p class="lt-footer" id="lt-status" aria-live="polite"></p>
     </section>`

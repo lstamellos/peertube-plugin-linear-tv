@@ -7,7 +7,7 @@ body.lt-embed-document *, body.lt-embed-document *::before, body.lt-embed-docume
 body.lt-embed-document #linear-tv-app { margin: 0 auto; padding: .8rem .8rem 1rem; }
 body.lt-embed-document #linear-tv-app .lt-header { margin-bottom: .7rem; }
 body.lt-embed-document #linear-tv-app .lt-header h1 { font-size: clamp(1.1rem, 2vw, 1.5rem); }
-body.lt-embed-document #linear-tv-app .lt-layout { gap: .8rem; }
+body.lt-embed-document #linear-tv-app .lt-layout { column-gap: .8rem; }
 body.lt-embed-document #linear-tv-app .lt-chat { border-color: #485b66; }
 body.lt-embed-document #linear-tv-app .lt-now { padding: .65rem 0; }
 body.lt-embed-document #linear-tv-app .lt-now h2 { font-size: 1.1rem; }
