@@ -81,3 +81,16 @@ test('layout CSS cannot stretch chat to EPG height and aligns each action to the
   assert.match(css, /\.lt-epg-entry > \.lt-video-link\s*\{[^}]*margin-left:\s*auto/)
   assert.doesNotMatch(css, /min-height:\s*470px/)
 })
+
+test('narrow screens stack video, chat, then the upcoming programme without moving nodes', () => {
+  // DOM order is the mobile order, so the chat iframe is never re-parented.
+  const video = source.indexOf('<main class="lt-main">')
+  const mainEnd = source.indexOf('</main>')
+  const chat = source.indexOf('<aside class="lt-chat"')
+  const epg = source.indexOf('<section class="lt-epg">')
+  assert.ok(video < mainEnd && mainEnd < chat && chat < epg)
+  const css = readFileSync(join(__dirname, '..', 'client', 'linear-tv.css'), 'utf8')
+  assert.match(css, /\.lt-chat\s*\{[^}]*grid-column:\s*2;\s*grid-row:\s*1 \/ span 2/)
+  assert.match(css, /\.lt-epg\s*\{[^}]*grid-column:\s*1;\s*grid-row:\s*2/)
+  assert.match(css, /@media \(max-width: 800px\)[\s\S]*?grid-column:\s*1;\s*grid-row:\s*auto/)
+})
