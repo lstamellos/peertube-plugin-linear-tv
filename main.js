@@ -53,6 +53,8 @@ async function register ({ registerSetting, registerHook, getRouter, storageMana
   let lastOkAt = null
   let refreshTimer, vodTimer, startTimer, programmeTimer
   let pending = false
+  // Videos found to be unplayable; kept out of the programme until they recover.
+  const unavailable = new Set()
 
   async function readConfig () { config = parseSettings(await settingsManager.getSettings([
     'source-account', 'source-channels', 'video-limit', 'chat-anchor-uuid', 'page-title', 'embed-allowed-origins'
@@ -147,6 +149,85 @@ async function register ({ registerSetting, registerHook, getRouter, storageMana
       results.push(...batch.filter(Boolean))
     }
     return results
+  }
+  // true: playable. false: definitely not. null: cannot tell (API trouble).
+  async function checkPlayable (uuid) {
+    try {
+      const response = await fetch(new URL('/api/v1/videos/' + encodeURIComponent(uuid), apiBase()),
+        { signal: AbortSignal.timeout(7000) })
+      if ([401, 403, 404, 410].includes(response.status)) return false
+      if (!response.ok) return null
+      const body = await response.json()
+      if (body?.uuid !== uuid) return null
+      if (!timeline.isPlayableVod(timeline.normalizeVideo(body))) return false
+      return await mediaExists(body)
+    } catch { return null }
+  }
+  // Only files served by this instance are probed, over the loopback address.
+  async function mediaExists (video) {
+    const playlist = video.streamingPlaylists?.[0]
+    if (!playlist && Array.isArray(video.files) && Array.isArray(video.streamingPlaylists) &&
+        !video.files.length) return false
+    const urls = playlist ? [playlist.playlistUrl, playlist.files?.[0]?.fileUrl] : [video.files?.[0]?.fileUrl]
+    const site = peertubeHelpers.config.getWebserverUrl?.()
+    if (!site || video.isLocal === false) return true
+    for (const value of urls.filter(Boolean)) {
+      const url = new URL(value, site)
+      if (url.origin !== new URL(site).origin) continue // Object storage or remote.
+      const response = await fetch(new URL(url.pathname, apiBase()),
+        { method: 'HEAD', signal: AbortSignal.timeout(7000) })
+      if (response.status === 404 || response.status === 410) return false
+    }
+    return true
+  }
+  // Check what is on air and what follows, and take unplayable videos out of
+  // the programme before (or as soon as) they are broadcast.
+  async function skipUnavailable (checked = new Set()) {
+    let changed = false
+    for (let round = 0; round < 10 && !state.live && state.queue.length; round++) {
+      const playing = timeline.currentVod(state)
+      if (!playing) break
+      // During the break after a video, that video has already been shown.
+      const first = playing.spot && !playing.intro ? 1 : 0
+      const targets = [...new Set([0, 1, 2].map(i =>
+        state.queue[(playing.index + first + i) % state.queue.length].uuid))]
+        .filter(uuid => !checked.has(uuid))
+      if (!targets.length) break
+      const results = await Promise.all(targets.map(checkPlayable))
+      targets.forEach(uuid => checked.add(uuid))
+      const bad = targets.filter((_, i) => results[i] === false)
+      if (!bad.length) break
+      removeFromProgramme(bad, Date.now())
+      logger.warn('[linear-tv] skipping unplayable video(s): ' + bad.join(', '))
+      changed = true
+    }
+    return changed
+  }
+  function removeFromProgramme (uuids, now) {
+    const p = programming.ensureProgramming(state)
+    const gone = new Set(uuids)
+    for (const uuid of uuids) unavailable.add(uuid)
+    const keep = v => !gone.has(v.uuid)
+    const { wrapped } = timeline.dropVideos(state, uuids, now)
+    p.autoQueue = p.autoQueue.filter(keep)
+    if (p.cyclePlan) {
+      p.cyclePlan.items = p.cyclePlan.items.filter(keep)
+      p.cyclePlan.played = p.cyclePlan.played.filter(uuid => !gone.has(uuid))
+      // Not an editorial removal: let the video join again once it recovers.
+      p.cyclePlan.seen = p.cyclePlan.seen.filter(uuid => !gone.has(uuid))
+      if (!p.cyclePlan.items.length) p.cyclePlan = null
+    }
+    if (p.endsAt !== null) {
+      const loops = p.active.type === 'auto' && !p.cyclePlan
+      // Do not replay a finished cycle just because its last video was dropped.
+      p.endsAt = wrapped && !loops ? now : programming.calculateEnd(state, now, loops)
+    }
+  }
+  async function releaseRecovered (candidates) {
+    const listed = new Set(candidates.map(v => v.uuid))
+    for (const uuid of unavailable) {
+      if (!listed.has(uuid) || await checkPlayable(uuid) === true) unavailable.delete(uuid)
+    }
   }
   async function crossBoundaries (now) {
     let changed = false
@@ -256,12 +337,15 @@ async function register ({ registerSetting, registerHook, getRouter, storageMana
       const now = Date.now()
       const p = programming.ensureProgramming(state)
       let changed = await crossBoundaries(now)
+      const checked = new Set()
+      // First, so that the next video in line takes over (not a rebuilt queue).
+      changed = await skipUnavailable(checked) || changed
       if (vod && Array.isArray(state.spots) && state.spots.length &&
           !timeline.currentVod(state, now)?.spot) {
         // Recheck availability/privacy without interrupting an airing spot.
-        const checked = await validateAvailableSpots(state.spots)
-        if (JSON.stringify(checked) !== JSON.stringify(state.spots)) {
-          programming.setSpots(state, checked, now)
+        const spots = await validateAvailableSpots(state.spots)
+        if (JSON.stringify(spots) !== JSON.stringify(state.spots)) {
+          programming.setSpots(state, spots, now)
           changed = true
         }
       }
@@ -270,7 +354,9 @@ async function register ({ registerSetting, registerHook, getRouter, storageMana
       // Refresh VODs BEFORE concluding a live: catch publications that arrived
       // between the last VOD poll and the end-of-live event.
       if (vod || !state.queue.length || (state.live && activeLives.length === 0)) {
-        const candidates = (await listSources(false)).filter(timeline.isPlayableVod).slice(0, config.limit)
+        const listed = (await listSources(false)).filter(timeline.isPlayableVod)
+        await releaseRecovered(listed)
+        const candidates = listed.filter(v => !unavailable.has(v.uuid)).slice(0, config.limit)
         changed = programming.updateAuto(state, candidates) || changed
         // During the one-spot live return, hold the interrupted VOD's
         // resume anchor stable until the spot has finished.
@@ -330,6 +416,8 @@ async function register ({ registerSetting, registerHook, getRouter, storageMana
       const wasLive = !!state.live
       changed = timeline.applyLive(state, activeLives, now) || changed
       if (wasLive && !state.live) programming.extendAfterLive(state, now)
+      // Again for whatever the source refresh or the end of a live put on air.
+      changed = await skipUnavailable(checked) || changed
       if (changed) {
         p.revision++
         await persist()
@@ -460,6 +548,7 @@ async function register ({ registerSetting, registerHook, getRouter, storageMana
       running = true
       try {
         if (await crossBoundaries(Date.now())) {
+          await skipUnavailable()
           p.revision++
           await persist()
         }

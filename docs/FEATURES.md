@@ -39,3 +39,12 @@ The administrator can edit future order and schedule reusable playlists, but the
 Autoplay typically starts muted; the **Enable sound** control unmutes without replacing the player. Video switching and seek adjustments happen in the browser using PeerTube's native embed, so actual playback can lag the computed clock. **Synced** allows a small timing tolerance and does not promise frame-accurate broadcasting. The viewer may Pause/Play or seek; only intentional seeking disables automatic alignment until **Sync to Programme** is clicked. The module supports one shared channel and one application process per PeerTube instance.
 
 For setup, playback controls and embed permissions, see [Usage](USAGE.md), [Embedding](EMBEDDING.md) and [Operations](OPERATIONS.md).
+
+## Unplayable videos are skipped
+
+- The server checks the video on air and the two that follow (every 15 seconds and whenever a video changes). A video that was deleted, turned private, internal or password protected, was blocked, is not published, or has missing media files leaves the programme, and the next one starts right away. It can join again once it is public and playable. A temporary API error removes nothing.
+- If playback fails only for one viewer (player error, or a playing video that does not advance for 20 seconds), the player reloads once and then shows the next programme video to that viewer until the channel moves on. The broadcast for everyone else does not change.
+
+## Instance look
+
+The player uses the fonts, colours and corner radius of the instance theme and custom CSS. The homepage tag also follows what the surrounding PeerTube page currently shows, including light/dark and styles applied by custom JavaScript. An embed on an external site gets the instance custom CSS and configured theme colours; it does not run the custom JavaScript.

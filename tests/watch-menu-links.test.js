@@ -75,7 +75,7 @@ test('video action opens the correct PeerTube watch URL in a new tab with a desc
     assert.equal(a.className, 'lt-video-link')
     assert.equal(a.attrs['aria-label'], 'Άνοιγμα βίντεο: ' + video.name)
     assert.equal(a.textContent, 'Άνοιγμα ↗')
-    assert.match(a.attrs.style, /background:#037780/)
+    assert.match(a.attrs.style, /background:var\(--primary, #037780\)/)
     assert.match(a.attrs.style, /margin-left:auto/)
     assert.match(a.attrs.style, /flex:0 0 auto/)
     assert.match(a.attrs.style, /white-space:nowrap/)

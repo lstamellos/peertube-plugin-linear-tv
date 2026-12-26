@@ -118,7 +118,7 @@ test('same-origin Live Chat iframe updates CSS variables without navigation or D
 test('standalone embed supports both OS color schemes without affecting PeerTube watch-page styles', () => {
   const css = readFileSync(join(__dirname, '..', 'client', 'embed.css'), 'utf8')
   assert.match(css, /@media \(prefers-color-scheme: light\)/)
-  assert.match(css, /body\.lt-embed-document\s*\{\s*background: #fff; color: #202124/)
+  assert.match(css, /body\.lt-embed-document\s*\{\s*background: var\(--bg, #fff\); color: var\(--fg, #202124\)/)
   assert.doesNotMatch(css, /#linear-tv-app\s*\{\s*background: #fff/)
 })
 
