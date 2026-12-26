@@ -261,8 +261,8 @@ function createVideoWatchLink (video) {
   link.setAttribute('style', [
     'box-sizing:border-box', 'display:inline-flex', 'align-items:center', 'justify-content:center',
     'flex:0 0 auto', 'margin-left:auto', 'width:auto', 'height:auto', 'min-height:2rem',
-    'padding:.4rem .65rem', 'border:1px solid #069ca4', 'border-radius:5px',
-    'background:#037780', 'color:#fff', 'font-size:.8rem', 'font-weight:700',
+    'padding:.4rem .65rem', 'border:1px solid var(--primary, #069ca4)', 'border-radius:var(--input-border-radius, 5px)',
+    'background:var(--primary, #037780)', 'color:var(--on-primary, #fff)', 'font-size:.8rem', 'font-weight:700',
     'line-height:1.1', 'white-space:nowrap', 'text-decoration:none'
   ].join(';'))
   return link
@@ -424,6 +424,43 @@ function register ({ registerClientRoute, registerHook, peertubeHelpers }) {
   })
 }
 
+// How long playback may stand still (while not paused) before it counts as broken.
+const STALL_LIMIT_MS = 20000
+
+// Read the same-origin native embed: its error screen, a fatal player error, or
+// a player that claims to be playing but never advances.
+function playbackFailure (frameWindow, monitor, now) {
+  try {
+    const doc = frameWindow.document
+    for (const id of ['error-block', 'video-password-block']) {
+      const display = doc.getElementById(id)?.style?.display
+      if (display && display !== 'none') return true
+    }
+    if (doc.querySelector('.video-js.vjs-error, .video-js.vjs-error-display-enabled')) return true
+    const native = frameWindow.videojsPlayer
+    if (!native || native.paused() || native.ended()) {
+      monitor.since = undefined
+      return false
+    }
+    const time = native.currentTime()
+    if (monitor.since === undefined || time !== monitor.time) {
+      monitor.time = time
+      monitor.since = now
+      return false
+    }
+    return now - monitor.since >= STALL_LIMIT_MS
+  } catch {
+    return false // Not loaded yet, or not accessible.
+  }
+}
+
+// The next programme video this viewer can try, optionally after `afterUuid`.
+function chooseFallback (payload, failed, afterUuid) {
+  const upcoming = payload?.upcoming || []
+  const from = afterUuid ? upcoming.findIndex(v => v.uuid === afterUuid) + 1 : 0
+  return upcoming.slice(from).find(v => !failed.has(v.uuid)) || null
+}
+
 // This same TV app is mounted by PeerTube's /p/tv route and by the standalone
 // cross-site embed page. Both use one status feed and identical video/chat logic.
 function mountLinearTV (rootEl, { routerBase, staticBase, embedded = false, showEmbed = false }) {
@@ -507,6 +544,12 @@ function mountLinearTV (rootEl, { routerBase, staticBase, embedded = false, show
   let lastReceived = 0
   let syncRequested = false
   let autoSyncEnabled = true
+  // Videos this viewer could not play (uuid -> retry time). The channel itself
+  // is not affected: the server checks availability for everyone on its own.
+  const failedUntil = new Map()
+  const retried = new Set()
+  let fallback = null // { programmeUuid, video }
+  let monitor = {}
 
   const clock = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
   const text = (node, value) => { node.textContent = value || '' }
@@ -594,7 +637,7 @@ function mountLinearTV (rootEl, { routerBase, staticBase, embedded = false, show
   }
   async function synchronizePlayer () {
     const instance = player
-    if (!instance || !lastPayload || lastPayload.mode !== 'vod') return
+    if (!instance || fallback || !lastPayload || lastPayload.mode !== 'vod') return
     const expected = expectedOffset()
     try {
       const actual = await instance.getCurrentTime()
@@ -622,19 +665,74 @@ function mountLinearTV (rootEl, { routerBase, staticBase, embedded = false, show
     activeUUID = payload.current.uuid
     isLive = payload.mode === 'live'
     player = null
+    monitor = {}
     const token = ++playerToken
     const iframe = document.createElement('iframe')
     iframe.title = payload.current.name
     iframe.allow = 'autoplay; fullscreen; picture-in-picture'
     iframe.allowFullscreen = true
     iframe.referrerPolicy = 'strict-origin-when-cross-origin'
-    const start = payload.mode === 'vod' ? Math.floor(expectedOffset()) : 0
+    const start = payload.mode === 'vod' && !fallback ? Math.floor(expectedOffset()) : 0
     // Native embed API and native PeerTube transcoded media: no second streaming service.
     const params = new URLSearchParams({ autoplay: '1', muted: soundEnabled ? '0' : '1', controls: '1',
       api: '1', start: String(start), warningTitle: '0' })
     iframe.src = '/videos/embed/' + encodeURIComponent(activeUUID) + '?' + params.toString()
     videoEl.replaceChildren(iframe)
     void attachPlayer(iframe, token)
+  }
+  // While the programme video fails for this viewer, show the following one
+  // until the channel moves on.
+  function shownPayload (payload) {
+    const now = Date.now()
+    for (const [uuid, until] of failedUntil) if (now >= until) failedUntil.delete(uuid)
+    const uuid = payload.current?.uuid
+    if (payload.mode !== 'vod' || !failedUntil.has(uuid)) {
+      fallback = null
+      return payload
+    }
+    if (fallback?.programmeUuid !== uuid || failedUntil.has(fallback.video.uuid)) {
+      const video = chooseFallback(payload, failedUntil)
+      fallback = video ? { programmeUuid: uuid, video } : null
+    }
+    return fallback ? { ...payload, current: fallback.video } : payload
+  }
+  function showNowPlaying (payload) {
+    if (fallback) {
+      text(currentEl, fallback.video.name)
+      text(currentMetaEl, uiText('Παραλείφθηκε βίντεο με πρόβλημα αναπαραγωγής', 'Skipped a video that could not be played'))
+      return
+    }
+    text(currentEl, (payload.interstitial ? uiText("Σποτ · ", "Spot · ") : '') + (payload.current?.name || uiText("Χωρίς πρόγραμμα", "No programme")))
+    text(currentMetaEl, payload.mode === 'live' ? uiText("Ζωντανή μετάδοση", "Live broadcast")
+      : payload.interstitial ? `${uiText('Ενδιάμεσο σποτ · έως ', 'Interstitial spot · until ')}${clock(payload.endsAt)}`
+        : payload.mode === 'vod' ? `${uiText('Έως ', 'Until ')}${clock(payload.endsAt)} · ${payload.current.channelName}` : '')
+  }
+  // One reload for a passing glitch; a second failure skips the video.
+  function checkPlayback () {
+    if (!lastPayload || lastPayload.mode !== 'vod') return
+    const frameWindow = videoEl.querySelector?.('iframe')?.contentWindow
+    if (!frameWindow) return
+    let ended = false
+    try { ended = !!fallback && frameWindow.videojsPlayer?.ended() === true } catch { /* not ready */ }
+    if (ended) {
+      const video = chooseFallback(lastPayload, failedUntil, fallback.video.uuid)
+      if (!video) return
+      fallback.video = video
+      setVideo({ ...lastPayload, current: video })
+      showNowPlaying(lastPayload)
+      return
+    }
+    if (!playbackFailure(frameWindow, monitor, Date.now())) return
+    const uuid = activeUUID
+    if (!retried.has(uuid)) {
+      retried.add(uuid)
+      setVideo(shownPayload(lastPayload), true)
+      return
+    }
+    retried.delete(uuid)
+    failedUntil.set(uuid, Date.now() + 5 * 60 * 1000)
+    setVideo(shownPayload(lastPayload))
+    showNowPlaying(lastPayload)
   }
   syncBtn.addEventListener('click', () => {
     syncRequested = true
@@ -769,6 +867,8 @@ function mountLinearTV (rootEl, { routerBase, staticBase, embedded = false, show
       const payload = await response.json()
       if (!active || !rootEl.isConnected) return
       if (manualSync) autoSyncEnabled = true
+      if (manualSync) failedUntil.clear() // Try the programme video again.
+      const shown = shownPayload(payload)
       const sameMedia = payload.current?.uuid === activeUUID &&
         (payload.mode === 'live') === isLive
       const reloadLive = manualSync && payload.mode === 'live' && sameMedia
@@ -777,17 +877,14 @@ function mountLinearTV (rootEl, { routerBase, staticBase, embedded = false, show
       text(titleEl, payload.title || 'Linear TV')
       if (!embedded) document.title = (payload.title || 'Linear TV') + ' — PeerTube'
       badge.hidden = payload.mode !== 'live'
-      text(currentEl, (payload.interstitial ? uiText("Σποτ · ", "Spot · ") : '') + (payload.current?.name || uiText("Χωρίς πρόγραμμα", "No programme")))
-      text(currentMetaEl, payload.mode === 'live' ? uiText("Ζωντανή μετάδοση", "Live broadcast")
-        : payload.interstitial ? `${uiText('Ενδιάμεσο σποτ · έως ', 'Interstitial spot · until ')}${clock(payload.endsAt)}`
-          : payload.mode === 'vod' ? `${uiText('Έως ', 'Until ')}${clock(payload.endsAt)} · ${payload.current.channelName}` : '')
-      setVideo(payload, reloadLive)
+      showNowPlaying(payload)
+      setVideo(shown, reloadLive)
       // Reconcile the player every 5 seconds while automatic sync is enabled.
       // Manual timeline seeking suspends these corrections until Sync is clicked;
       // programme boundaries and live preemption continue independently.
       if (payload.mode === 'vod' && autoSyncEnabled) {
         if (player) await synchronizePlayer()
-        else if (manualSync && payload.current && sameMedia) setVideo(payload, true)
+        else if (manualSync && payload.current && sameMedia) setVideo(shown, true)
       }
       scheduleBoundaryUpdate(payload)
       renderSchedule(payload)
@@ -814,7 +911,8 @@ function mountLinearTV (rootEl, { routerBase, staticBase, embedded = false, show
       return
     }
     refreshChatTheme()
+    checkPlayback()
     void update()
   }, 5000)
 }
-export { register, mountLinearTV, enableSoundInEmbed, addWatchMenuLink, externalMenuLinks, createVideoWatchLink, fitChatToPlayer, setChatVisibility, createEPGEntry, setProgrammeVisibility, isProgrammeSynced, isIntentionalSeekInput, isAdminUser, isEmbedAdministrator, setEmbedAccess, chatThemeSource, chatThemeColors, chatThemeURL, applyChatTheme, uiText, generateEmbedCode, generateHomepageTag }
+export { register, mountLinearTV, enableSoundInEmbed, addWatchMenuLink, externalMenuLinks, createVideoWatchLink, fitChatToPlayer, setChatVisibility, createEPGEntry, setProgrammeVisibility, isProgrammeSynced, isIntentionalSeekInput, isAdminUser, isEmbedAdministrator, setEmbedAccess, chatThemeSource, chatThemeColors, chatThemeURL, applyChatTheme, uiText, generateEmbedCode, generateHomepageTag, playbackFailure, chooseFallback }

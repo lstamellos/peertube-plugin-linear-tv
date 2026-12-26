@@ -2,7 +2,8 @@
 /* Standalone embeds follow the viewer's preferred light/dark mode. PeerTube's
    homepage embed inherits the actual PeerTube theme for its chat colors. */
 html, body { margin: 0; padding: 0; }
-body.lt-embed-document { background: #101820; color: #f3f5f7; font: 16px/1.45 system-ui, sans-serif; }
+body.lt-embed-document { background: var(--bg, #101820); color: var(--fg, #f3f5f7); font: 16px/1.45 system-ui, sans-serif; }
+body.lt-embed-document #linear-tv-app h1, body.lt-embed-document #linear-tv-app h2 { font-family: var(--lt-heading-font, inherit); }
 body.lt-embed-document *, body.lt-embed-document *::before, body.lt-embed-document *::after { box-sizing: border-box; }
 body.lt-embed-document #linear-tv-app { margin: 0 auto; padding: .8rem .8rem 1rem; }
 body.lt-embed-document #linear-tv-app .lt-header { margin-bottom: .7rem; }
@@ -20,6 +21,6 @@ body.lt-embed-document #linear-tv-app .lt-footer { margin: .3rem 0 0; }
 }
 
 @media (prefers-color-scheme: light) {
-  body.lt-embed-document { background: #fff; color: #202124; }
+  body.lt-embed-document { background: var(--bg, #fff); color: var(--fg, #202124); }
   body.lt-embed-document #linear-tv-app .lt-chat { border-color: #c3c9cd; }
 }

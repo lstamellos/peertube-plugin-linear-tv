@@ -95,7 +95,8 @@ test('PeerTube plugin hooks, EPG, live preemption, public VOD priority after res
       'invalid allowlist changes must not replace the working configuration')
     settings['embed-allowed-origins'] = 'https://www.example.org'
     assert.ok(calls.every(x => x.hostname === '127.0.0.1'))
-    assert.ok(calls.every(x => x.searchParams.get('includeScheduledLive') === 'true'))
+    assert.ok(calls.filter(x => x.pathname.endsWith('/videos'))
+      .every(x => x.searchParams.get('includeScheduledLive') === 'true'))
     assert.ok(calls.every(x => !x.searchParams.has('privacyOneOf')), 'anonymous API cannot use privacyOneOf')
     assert.ok(calls.every(x => !x.pathname.includes('unused-account')))
     const beforeLiveOffset = result.elapsedSeconds

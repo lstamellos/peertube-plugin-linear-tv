@@ -1,11 +1,13 @@
 'use strict'
 
 import { mountLinearTV } from './common-client-plugin.js'
+import { installEmbedTheme } from './embed-theme.js'
 
 // The server supplies version-aware routes and the explicitly allowed parent
 // origins. The CSP frame-ancestors directive independently enforces the list.
 const rootEl = document.getElementById('lt-embed-root')
 if (rootEl) {
+  installEmbedTheme(window)
   mountLinearTV(rootEl, {
     routerBase: rootEl.dataset.routerBase,
     staticBase: rootEl.dataset.staticBase,

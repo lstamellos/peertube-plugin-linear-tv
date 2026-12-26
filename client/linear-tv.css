@@ -27,9 +27,9 @@
 #linear-tv-app .lt-epg-entry { display: flex; align-items: center; width: 100%; min-width: 0; gap: .7rem; }
 #linear-tv-app .lt-epg-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 #linear-tv-app .lt-epg-entry > .lt-video-link { flex: 0 0 auto; margin-left: auto; }
-#linear-tv-app .lt-video-link { box-sizing: border-box; display: inline-flex; justify-content: center; align-items: center; width: auto; height: auto; min-height: 2rem; padding: .4rem .65rem; border: 1px solid #069ca4; border-radius: 5px; background: #037780; color: #fff; text-decoration: none; font-size: .8rem; font-weight: 700; line-height: 1.1; white-space: nowrap; }
-#linear-tv-app .lt-video-link:hover { filter: brightness(1.15); color: #fff; }
-#linear-tv-app .lt-video-link:focus-visible { outline: 2px solid #00b4bd; outline-offset: 2px; }
+#linear-tv-app .lt-video-link { box-sizing: border-box; display: inline-flex; justify-content: center; align-items: center; width: auto; height: auto; min-height: 2rem; padding: .4rem .65rem; border: 1px solid var(--primary, #069ca4); border-radius: var(--input-border-radius, 5px); background: var(--primary, #037780); color: var(--on-primary, #fff); text-decoration: none; font-size: .8rem; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+#linear-tv-app .lt-video-link:hover { filter: brightness(1.15); color: var(--on-primary, #fff); }
+#linear-tv-app .lt-video-link:focus-visible { outline: 2px solid var(--primary, #00b4bd); outline-offset: 2px; }
 #linear-tv-app .lt-epg time { font-variant-numeric: tabular-nums; font-weight: 700; }
 #linear-tv-app .lt-epg small { opacity: .7; }
 #linear-tv-app .lt-footer { font-size: .9rem; opacity: .8; }
@@ -44,9 +44,10 @@
 }
 
 #linear-tv-app .lt-player-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; }
-#linear-tv-app .lt-sync, #linear-tv-app .lt-sound, #linear-tv-app .lt-chat-toggle, #linear-tv-app .lt-embed-toggle, #linear-tv-app .lt-embed-controls button { padding: .45rem .85rem; cursor: pointer; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; }
+#linear-tv-app .lt-sync, #linear-tv-app .lt-sound, #linear-tv-app .lt-chat-toggle, #linear-tv-app .lt-embed-toggle, #linear-tv-app .lt-embed-controls button { padding: .45rem .85rem; cursor: pointer; font: inherit; font-size: .9rem; border: 1px solid var(--primary, currentColor); border-radius: var(--input-border-radius, 4px); background: transparent; color: inherit; }
 #linear-tv-app .lt-sound[hidden], #linear-tv-app .lt-sync[hidden], #linear-tv-app .lt-embed-toggle[hidden] { display: none !important; }
 #linear-tv-app .lt-sync { font-weight: 700; }
+#linear-tv-app .lt-sync:not(:disabled) { background: var(--primary, transparent); color: var(--on-primary, inherit); }
 #linear-tv-app .lt-sync:disabled { opacity: .7; cursor: default; }
 #linear-tv-app .lt-player-actions button:focus-visible, #linear-tv-app .lt-embed-controls button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 #linear-tv-app .lt-embed-panel { margin: .75rem 0; padding: .8rem; border: 1px solid var(--input-border-color, #7775); border-radius: 6px; min-width: 0; }
@@ -67,7 +68,7 @@
 .lt-admin-card p { opacity:.85; }
 .lt-admin-card label { display:block; margin:.8rem 0 .25rem; }
 .lt-admin-card input { display:block; box-sizing:border-box; width:100%; max-width:560px; padding:.65rem; background:var(--input-bg, transparent); color:inherit; border:1px solid var(--input-border-color, #7777); border-radius:5px; }
-.lt-admin button { cursor:pointer; border:1px solid var(--input-border-color, #7777); border-radius:5px; padding:.5rem .7rem; background:var(--bg-secondary, transparent); color:inherit; }
+.lt-admin button { cursor:pointer; font:inherit; border:1px solid var(--input-border-color, #7777); border-radius:var(--input-border-radius, 5px); padding:.5rem .7rem; background:var(--bg-secondary, transparent); color:inherit; }
 .lt-admin button:disabled { cursor:not-allowed; opacity:.45; }
 .lt-admin-actions { display:flex; flex-wrap:wrap; gap:.4rem; justify-content:flex-end; }
 .lt-admin-queue { list-style:none; padding:0; margin:.5rem 0 1rem; }
